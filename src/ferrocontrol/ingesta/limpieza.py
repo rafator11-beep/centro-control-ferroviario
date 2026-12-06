@@ -6,9 +6,10 @@ Decisiones (se justifican en el documento de la entrega):
 - Un tren aparece una sola vez: nos quedamos con su observacion mas reciente.
 - La API usa -1 como retraso en algunos trenes (sin retraso medible o adelantado):
   el retraso util se recorta a 0 y se conserva el valor original en `delay_raw`.
-- Un retraso mayor de MAX_PLAUSIBLE_DELAY minutos (6 h) se considera un dato erroneo de la fuente
-  (se han visto valores de decenas de miles de minutos): no se usa como retraso real, se pone a 0
-  y se conserva en `delay_raw` para que el detector lo señale como dato sospechoso.
+- Medida defensiva: un retraso mayor de MAX_PLAUSIBLE_DELAY minutos (6 h) se considera un dato
+  erroneo de la fuente (no se ha observado en los datos de prueba, pero una API externa puede
+  enviarlo): no se usa como retraso real, se pone a 0 y se conserva en `delay_raw` para que el
+  detector lo señale como dato sospechoso.
 - Umbral de puntualidad: 3 min en Cercanias y 5 min en el resto (criterio de la fuente).
 """
 
