@@ -1,6 +1,6 @@
 # Criterios de puntualidad y niveles de alerta
 
-> DOCUMENTO DE DEMOSTRACIÓN elaborado para la práctica. No es normativa oficial de Renfe ni de ADIF: sustitúyelo por documentación real si dispones de ella.
+> Criterio de diseño del proyecto (umbrales y pasos definidos por el autor para esta práctica). No es un procedimiento interno oficial de Renfe ni de ADIF, que no son públicos.
 
 ## Qué se considera un tren puntual
 Un tren de Cercanías es puntual si llega con 3 minutos o menos de retraso. En el resto de servicios (alta velocidad, larga y media distancia, regionales) el umbral es de 5 minutos o menos. Este es el mismo criterio que publica la fuente de datos utilizada.

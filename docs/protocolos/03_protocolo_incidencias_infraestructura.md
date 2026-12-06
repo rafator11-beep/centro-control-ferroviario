@@ -1,6 +1,6 @@
 # Protocolo ante incidencias de infraestructura
 
-> DOCUMENTO DE DEMOSTRACIÓN elaborado para la práctica. No es normativa oficial.
+> Criterio de diseño del proyecto (umbrales y pasos definidos por el autor para esta práctica). No es un procedimiento interno oficial de Renfe ni de ADIF, que no son públicos.
 
 ## Qué es una incidencia
 Cualquier aviso operativo publicado para una estación o tramo: obras, fallo de señalización, avería de catenaria, objeto en la vía o meteorología adversa.

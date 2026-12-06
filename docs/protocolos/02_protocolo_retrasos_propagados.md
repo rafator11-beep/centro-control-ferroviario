@@ -1,6 +1,6 @@
 # Protocolo ante retrasos propagados
 
-> DOCUMENTO DE DEMOSTRACIÓN elaborado para la práctica. No es normativa oficial.
+> Criterio de diseño del proyecto (umbrales y pasos definidos por el autor para esta práctica). No es un procedimiento interno oficial de Renfe ni de ADIF, que no son públicos.
 
 ## Cuándo se activa
 Se activa cuando tres o más circulaciones con retraso de 10 minutos o más comparten la próxima estación o el mismo destino. Es un indicio de causa común: saturación de vía, un tren averiado que bloquea el paso o una restricción de velocidad.

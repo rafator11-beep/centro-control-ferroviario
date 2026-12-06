@@ -1,6 +1,6 @@
 # Límites y buenas prácticas del asistente de control
 
-> DOCUMENTO DE DEMOSTRACIÓN elaborado para la práctica.
+> Criterio de diseño del proyecto (umbrales y pasos definidos por el autor para esta práctica). No es un procedimiento interno oficial de Renfe ni de ADIF, que no son públicos.
 
 ## Qué hace el asistente
 Consulta el estado actual de la red, explica las anomalías detectadas y recupera el procedimiento aplicable de los protocolos, citando la fuente.
