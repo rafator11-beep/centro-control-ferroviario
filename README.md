@@ -16,7 +16,7 @@ RadarDeTrenes API ──► ingesta (httpx, ETag, reintentos) ──► limpieza
         RAG protocolos (BM25) ──► herramientas del agente ◄────────┘
                                          │
                       agente (Claude con tool use · modo local por reglas sin clave)
-                                            │  guardarraíles de entrada/salida
+                                         │  guardarraíles de entrada/salida
                                          ▼
                       FastAPI (/api/*, /metrics) ──► Streamlit (mapa, alertas, consulta, monitorización)
 ```
@@ -80,6 +80,7 @@ agente; tokens y errores del LLM; bloqueos de guardarraíles; ejecuciones de ing
 
 * **Base de conocimiento:** los documentos 06 y 07 resumen fuentes públicas (Reglamento (UE) 2021/782 y compromiso de puntualidad de Renfe, con URL y fecha de consulta). Los documentos 01–05 son criterios de diseño del proyecto, no procedimientos internos oficiales de Renfe/ADIF, que no son públicos.
   Sustitúyelos por documentación real si la tienes y cítalo en la memoria.
+* **Cobertura:** la fuente (RadarDeTrenes) solo publica trenes de Renfe y ADIF, sin campo de operadora; otras operadoras (Iryo, Ouigo…) no aparecen porque no publican posición y retraso en abierto. Cubrirlas exigiría otra fuente.
 * La detección es por reglas simples; no hay modelo predictivo.
 * Si no hay incidencias publicadas en las estaciones consultadas, esa parte del panel aparece vacía.
 * El índice BM25 se eligió para no descargar modelos de embeddings; la interfaz permite cambiarlo por un índice
