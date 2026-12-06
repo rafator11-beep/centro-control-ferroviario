@@ -171,7 +171,7 @@ class Tools:
         }
 
     def _buscar_protocolo(self, consulta: str) -> dict[str, Any]:
-        chunks = self._rag.search(consulta, k=3)
+        chunks = self._rag.search(consulta, k=5)
         return {
             "fragmentos": [c.to_dict() for c in chunks],
             "encontrado": bool(chunks),

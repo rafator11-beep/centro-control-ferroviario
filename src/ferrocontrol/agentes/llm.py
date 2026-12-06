@@ -63,14 +63,17 @@ class OfflineLLM:
         code = re.search(r"\b(\d{4,5})\b", n)
         if code:
             calls.append(("consultar_tren", {"codigo": code.group(1)}))
-        if any(w in n for w in ("protocolo", "que hago", "que hacer", "como actuar", "actuar", "procedimiento",
+        derechos = any(w in n for w in ("compens", "reembols", "indemniz", "derecho", "reclam", "devolucion",
+                                        "me corresponde", "cuanto me"))
+        if derechos or any(w in n for w in ("protocolo", "que hago", "que hacer", "como actuar", "actuar", "procedimiento",
                                 "criterio", "comunicar", "comunicacion", "escalar", "escalado", "puntual", "limites")):
-            calls.append(("buscar_protocolo", {"consulta": question}))
+            consulta = question + " compensación reembolso Reglamento compromiso de puntualidad Renfe" if derechos else question
+            calls.append(("buscar_protocolo", {"consulta": consulta}))
         if any(w in n for w in ("anomal", "alerta", "critic", "propag", "causa comun")):
             calls.append(("anomalias_activas", {}))
         if any(w in n for w in ("incidencia", "aviso", "obras", "averia")):
             calls.append(("incidencias_activas", {}))
-        if any(w in n for w in ("retras", "tarde", "demora")):
+        if not derechos and any(w in n for w in ("retras", "tarde", "demora")):
             args: dict[str, Any] = {}
             m = re.search(r"(\d+)\s*(?:min|minutos)", n)
             if m:
@@ -138,8 +141,11 @@ def _fmt_tren(r: dict) -> str:
 def _fmt_protocolo(r: dict) -> str:
     if not r["encontrado"]:
         return "No he encontrado ningún protocolo en la base de conocimiento que responda a esa consulta."
-    best = r["fragmentos"][0]
-    return f"**Protocolo aplicable** — {best['texto']}\n\n_Fuente: {best['fuente']}_"
+    # Las preguntas de derechos del viajero se responden con las fuentes oficiales (docs 06 y 07).
+    oficiales = [f for f in r["fragmentos"] if ("(06_" in f["fuente"] or "(07_" in f["fuente"])
+                and "› Introducción" not in f["fuente"]]
+    frags = oficiales[:2] or r["fragmentos"][:1]
+    return "\n\n".join(f"**Protocolo aplicable** — {f['texto']}\n\n_Fuente: {f['fuente']}_" for f in frags)
 
 
 FORMATTERS = {
