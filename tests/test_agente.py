@@ -40,3 +40,15 @@ def test_pregunta_de_derechos_busca_protocolo_y_no_trenes(tools, settings, metri
     r = ControlAgent(tools, settings, metrics).ask("¿Qué compensación me corresponde si mi tren llega 90 minutos tarde?")
     nombres = [c["name"] for c in r.tool_calls]
     assert "buscar_protocolo" in nombres and "trenes_con_retraso" not in nombres
+
+
+@pytest.mark.parametrize("pregunta", ["que pasa si mi tren se retrasa 90 minutos", "¿Puedo reclamar si llego 2 horas tarde?"])
+def test_preguntas_hipoteticas_de_viajero_usan_protocolo(tools, settings, metrics, pregunta):
+    r = ControlAgent(tools, settings, metrics).ask(pregunta)
+    nombres = [c["name"] for c in r.tool_calls]
+    assert "buscar_protocolo" in nombres and "trenes_con_retraso" not in nombres
+
+
+def test_pregunta_de_estado_sigue_buscando_trenes(tools, settings, metrics):
+    r = ControlAgent(tools, settings, metrics).ask("¿Qué trenes llevan más de 30 minutos de retraso?")
+    assert "trenes_con_retraso" in [c["name"] for c in r.tool_calls]
