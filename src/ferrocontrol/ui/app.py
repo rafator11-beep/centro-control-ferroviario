@@ -140,6 +140,14 @@ with tab_panel:
     c4.metric("Anomalías (críticas / avisos)", f"{an_n.get('critica', 0)} / {an_n.get('aviso', 0)}")
 
     todos = pd.DataFrame(get("/api/trenes", min_retraso=0))
+    tipos_sel: list[str] = []
+    if not todos.empty:
+        tipos = sorted(todos["product"].dropna().unique())
+        tipos_sel = st.multiselect(
+            "Filtrar por tipo de tren (vacío = todos)", tipos,
+            placeholder="Cercanías, Alta Velocidad, Avant, Avlo, Alvia, Regional...")
+        if tipos_sel:
+            todos = todos[todos["product"].isin(tipos_sel)]
     an = get("/api/anomalias")
     map_with_anomalies(todos, an)
     st.caption("Verde: puntual · amarillo: ≥3 min · naranja: ≥10 min · rojo: ≥30 min. "
@@ -152,6 +160,8 @@ with tab_panel:
         st.caption("Sin incidencias publicadas en las estaciones monitorizadas.")
     min_delay = st.slider("Mostrar en la tabla trenes con retraso mínimo (min)", 0, 120, 0)
     trenes = pd.DataFrame(get("/api/trenes", min_retraso=min_delay))
+    if tipos_sel and not trenes.empty:
+        trenes = trenes[trenes["product"].isin(tipos_sel)]
     st.subheader("Trenes con más retraso")
     if not trenes.empty:
         st.dataframe(trenes.drop(columns=["color"], errors="ignore").head(30), width="stretch", hide_index=True)
