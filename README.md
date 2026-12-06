@@ -16,7 +16,7 @@ RadarDeTrenes API ──► ingesta (httpx, ETag, reintentos) ──► limpieza
         RAG protocolos (BM25) ──► herramientas del agente ◄────────┘
                                          │
                       agente (Claude con tool use · modo local por reglas sin clave)
-                                         │  guardarraíles de entrada/salida
+                                            │  guardarraíles de entrada/salida
                                          ▼
                       FastAPI (/api/*, /metrics) ──► Streamlit (mapa, alertas, consulta, monitorización)
 ```
@@ -78,7 +78,7 @@ agente; tokens y errores del LLM; bloqueos de guardarraíles; ejecuciones de ing
 
 ## Limitaciones
 
-* **Los documentos de `docs/protocolos` son de demostración**, no procedimientos oficiales de Renfe/ADIF.
+* **Base de conocimiento:** los documentos 06 y 07 resumen fuentes públicas (Reglamento (UE) 2021/782 y compromiso de puntualidad de Renfe, con URL y fecha de consulta). Los documentos 01–05 son criterios de diseño del proyecto, no procedimientos internos oficiales de Renfe/ADIF, que no son públicos.
   Sustitúyelos por documentación real si la tienes y cítalo en la memoria.
 * La detección es por reglas simples; no hay modelo predictivo.
 * Si no hay incidencias publicadas en las estaciones consultadas, esa parte del panel aparece vacía.
