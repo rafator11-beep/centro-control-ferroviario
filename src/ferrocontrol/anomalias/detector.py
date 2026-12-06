@@ -1,6 +1,8 @@
 """Deteccion de situaciones anomalas en la red.
 
-Tres reglas, de lo individual a lo colectivo:
+Cuatro reglas, de lo individual a lo colectivo (la 0 es de calidad del dato):
+0. dato_sospechoso: la fuente informa de un retraso imposible (mas de 6 h). Se avisa y no se
+   cuenta como retraso real.
 1. retraso_individual: un tren supera los umbrales de aviso/critico, o se aleja mucho de lo
    habitual para su tipo de servicio (linea base del historico).
 2. retraso_propagado: varias circulaciones retrasadas comparten la misma proxima estacion o
@@ -14,6 +16,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 
 import pandas as pd
+
+from ferrocontrol.ingesta.limpieza import MAX_PLAUSIBLE_DELAY
 
 AVISO = "aviso"
 CRITICA = "critica"
@@ -52,6 +56,21 @@ def _individual(df, warning, critical, baseline) -> list[Anomaly]:
             title=f"Retraso de {r['delay_min']} min en {r['product']} {r['train_code']}",
             detail=f"{_label(r)}, próxima parada {r['next_station'] or 'desconocida'}.{extra}",
             trains=[str(r["train_code"])], station=r["next_station"], delay_min=int(r["delay_min"]),
+        ))
+    return out
+
+
+def _suspicious(df) -> list[Anomaly]:
+    if "delay_raw" not in df.columns:
+        return []
+    out: list[Anomaly] = []
+    for _, r in df[df["delay_raw"] > MAX_PLAUSIBLE_DELAY].iterrows():
+        out.append(Anomaly(
+            kind="dato_sospechoso", severity=AVISO,
+            title=f"Dato sospechoso en {r['product']} {r['train_code']}: retraso de {int(r['delay_raw'])} min",
+            detail=(f"{_label(r)}. La fuente informa de un retraso imposible (más de {MAX_PLAUSIBLE_DELAY} min); "
+                    "se ignora como retraso real y se debe comprobar la fuente."),
+            trains=[str(r["train_code"])], station=r["next_station"], delay_min=None,
         ))
     return out
 
@@ -100,7 +119,8 @@ def detect_all(df: pd.DataFrame, alerts: pd.DataFrame | None = None, *, warning:
                critical: int = 30, baseline: dict | None = None) -> list[Anomaly]:
     if df is None or df.empty:
         return []
-    found = _individual(df, warning, critical, baseline or {})
+    found = _suspicious(df)
+    found += _individual(df, warning, critical, baseline or {})
     found += _propagated(df, warning, critical)
     found += _alert_impact(df, alerts, warning)
     order = {CRITICA: 0, AVISO: 1}
