@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 
 import httpx
 import pandas as pd
-import pydeck as pdk
 import streamlit as st
+import streamlit.components.v1 as components
 
 API = os.getenv("FERRO_API_URL", "http://localhost:8000").rstrip("/")
 
@@ -43,6 +44,78 @@ def parse_metrics(text: str) -> dict[str, float]:
     return out
 
 
+MAP_HTML = """<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+ html,body{margin:0;height:100%;font-family:system-ui,sans-serif;font-size:14px}
+ #wrap{display:flex;height:100%;gap:12px}
+ #map{flex:3;border-radius:8px}
+ #side{flex:2;overflow-y:auto;padding-right:4px}
+ .card{border-left:6px solid #f0a020;background:#fff8e6;padding:8px 10px;margin:0 0 8px;border-radius:6px;cursor:pointer}
+ .card.critica{border-color:#c82020;background:#fdecec}
+ .card:hover,.card.on{outline:2px solid #1e3cff}
+ .card b{display:block;margin-bottom:2px}
+ .card small{color:#444}
+ #hint{color:#666;margin:0 0 8px;font-size:12px}
+ #reset{margin:0 0 8px;font-size:12px;cursor:pointer}
+</style></head><body><div id="wrap"><div id="map"></div><div id="side">
+<h3 style="margin:0 0 4px">Anomalías</h3>
+<p id="hint">Pasa el cursor por una anomalía para ver dónde está el tren.</p>
+<button id="reset">Ver toda España</button><div id="list"></div></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const TRENES=__TRENES__, ANOM=__ANOM__;
+const map=L.map('map',{preferCanvas:true}).setView([40.2,-3.7],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
+function col(d){return d>=30?'#c81e1e':d>=10?'#f08c14':d>=3?'#f0d228':'#28a050'}
+const byCode={};
+TRENES.forEach(t=>{
+  const m=L.circleMarker([t.lat,t.lon],{radius:5,color:'#333',weight:1,fillColor:col(t.delay_min),fillOpacity:.85}).addTo(map);
+  m.bindTooltip(`${t.product} ${t.train_code}<br>${t.origin} → ${t.destination}<br>Retraso: ${t.delay_min} min`);
+  (byCode[t.train_code]=byCode[t.train_code]||[]).push(t);
+});
+let ring=L.layerGroup().addTo(map);
+function show(codes){
+  ring.clearLayers();
+  const ts=codes.flatMap(c=>byCode[c]||[]);
+  if(!ts.length){document.getElementById('hint').textContent='Ese tren no aparece ahora mismo en los datos.';return}
+  document.getElementById('hint').textContent='Tren localizado (círculo azul en el mapa).';
+  ts.forEach(t=>{
+    const r=L.circleMarker([t.lat,t.lon],{radius:16,color:'#1e3cff',weight:4,fill:false}).addTo(ring);
+    r.bindPopup(`<b>${t.product} ${t.train_code}</b><br>${t.origin} → ${t.destination}<br>Próxima: ${t.next_station||'n/d'}<br>Retraso: ${t.delay_min} min`);
+  });
+  if(ts.length===1){map.setView([ts[0].lat,ts[0].lon],9)}
+  else{map.fitBounds(L.latLngBounds(ts.map(t=>[t.lat,t.lon])).pad(.3),{maxZoom:9})}
+  const first=ring.getLayers()[0]; if(first) first.openPopup();
+}
+const list=document.getElementById('list');
+if(!ANOM.length){list.innerHTML='<p>Sin anomalías detectadas.</p>'}
+ANOM.forEach(a=>{
+  const d=document.createElement('div'); d.className='card '+a.severity;
+  const b=document.createElement('b'); b.textContent=a.title;
+  const s=document.createElement('small'); s.textContent=a.detail;
+  d.append(b,s);
+  const on=()=>{document.querySelectorAll('.card.on').forEach(x=>x.classList.remove('on'));d.classList.add('on');show(a.trains||[])};
+  d.addEventListener('mouseenter',on); d.addEventListener('click',on);
+  list.appendChild(d);
+});
+document.getElementById('reset').onclick=()=>{ring.clearLayers();map.setView([40.2,-3.7],5);document.getElementById('hint').textContent='Pasa el cursor por una anomalía para ver dónde está el tren.'};
+</script></body></html>"""
+
+
+def map_with_anomalies(trenes: pd.DataFrame, anomalias: list[dict]) -> None:
+    """Mapa y lista de anomalías enlazados: al pasar el cursor por una anomalía se marca su tren."""
+    cols = ["train_code", "product", "origin", "destination", "next_station", "lat", "lon", "delay_min"]
+    datos = [] if trenes.empty else json.loads(trenes[cols].fillna("").to_json(orient="records"))
+    anom = [{k: a.get(k) for k in ("title", "detail", "severity", "trains")} for a in anomalias[:25]]
+    html = MAP_HTML.replace("__TRENES__", json.dumps(datos).replace("</", "<\\/"))
+    html = html.replace("__ANOM__", json.dumps(anom).replace("</", "<\\/"))
+    if hasattr(st, "iframe"):  # components.html está obsoleto en Streamlit recientes
+        st.iframe(html, height=620)
+    else:
+        components.html(html, height=620)
+
+
 st.title("🚆 Centro de control ferroviario")
 try:
     health = get("/health")
@@ -66,57 +139,20 @@ with tab_panel:
     an_n = resumen.get("anomalias", {})
     c4.metric("Anomalías (críticas / avisos)", f"{an_n.get('critica', 0)} / {an_n.get('aviso', 0)}")
 
-    min_delay = st.slider("Mostrar trenes con retraso mínimo (min)", 0, 120, 0)
-    trenes = pd.DataFrame(get("/api/trenes", min_retraso=min_delay))
     todos = pd.DataFrame(get("/api/trenes", min_retraso=0))
     an = get("/api/anomalias")
-    # Tren elegido en la lista de anomalías: se resalta en el mapa y se centra la vista en él.
-    opciones = {"(ninguno)": []}
-    for a in an[:15]:
-        if a.get("trains"):
-            opciones[f"{a['title']}"[:90]] = a["trains"]
-    elegida = st.selectbox("Localizar en el mapa los trenes de una anomalía", list(opciones))
-    sel_codes = opciones[elegida]
-    foco = todos[todos["train_code"].isin(sel_codes)] if (sel_codes and not todos.empty) else pd.DataFrame()
-    left, right = st.columns([3, 2])
-    with left:
-        if trenes.empty:
-            st.info("Sin trenes para mostrar.")
-        else:
-            trenes["color"] = trenes["delay_min"].apply(color)
-            layer = pdk.Layer("ScatterplotLayer", trenes, get_position="[lon, lat]", get_fill_color="color",
-                              get_radius=2500, pickable=True, radius_min_pixels=3, radius_max_pixels=12)
-            layers = [layer]
-            view = pdk.ViewState(latitude=40.2, longitude=-3.7, zoom=5)
-            if not foco.empty:
-                layers.append(pdk.Layer("ScatterplotLayer", foco, get_position="[lon, lat]", get_fill_color=[0, 0, 0, 0],
-                                        get_line_color=[20, 60, 255, 255], stroked=True, line_width_min_pixels=4,
-                                        get_radius=9000, radius_min_pixels=14, radius_max_pixels=30, pickable=True))
-                view = pdk.ViewState(latitude=float(foco["lat"].mean()), longitude=float(foco["lon"].mean()),
-                                     zoom=7 if len(foco) == 1 else 6)
-            elif sel_codes:
-                st.warning("Esa anomalía no tiene un tren localizable ahora mismo.")
-            st.pydeck_chart(pdk.Deck(
-                layers=layers, initial_view_state=view,
-                map_style=None, tooltip={"text": "{product} {train_code}\n{origin} → {destination}\nRetraso: {delay_min} min"}))
-            st.caption("Verde: puntual · amarillo: ≥3 min · naranja: ≥10 min · rojo: ≥30 min")
-    with right:
-        st.subheader("Anomalías")
-        if not an:
-            st.success("Sin anomalías detectadas.")
-        for a in an[:15]:
-            (st.error if a["severity"] == "critica" else st.warning)(f"**{a['title']}**\n\n{a['detail']}")
-        st.subheader("Incidencias en estaciones")
-        inc = get("/api/incidencias")
-        if inc:
-            st.dataframe(pd.DataFrame(inc), width="stretch", hide_index=True)
-        else:
-            st.caption("Sin incidencias publicadas en las estaciones monitorizadas.")
+    map_with_anomalies(todos, an)
+    st.caption("Verde: puntual · amarillo: ≥3 min · naranja: ≥10 min · rojo: ≥30 min. "
+               "El mapa necesita conexión a internet para cargar las teselas de OpenStreetMap.")
+    st.subheader("Incidencias en estaciones")
+    inc = get("/api/incidencias")
+    if inc:
+        st.dataframe(pd.DataFrame(inc), width="stretch", hide_index=True)
+    else:
+        st.caption("Sin incidencias publicadas en las estaciones monitorizadas.")
+    min_delay = st.slider("Mostrar en la tabla trenes con retraso mínimo (min)", 0, 120, 0)
+    trenes = pd.DataFrame(get("/api/trenes", min_retraso=min_delay))
     st.subheader("Trenes con más retraso")
-    if not foco.empty:
-        st.caption("Trenes localizados (círculo azul en el mapa)")
-        st.dataframe(foco[["product", "train_code", "origin", "destination", "next_station", "lat", "lon", "delay_min"]],
-                     width="stretch", hide_index=True)
     if not trenes.empty:
         st.dataframe(trenes.drop(columns=["color"], errors="ignore").head(30), width="stretch", hide_index=True)
 
