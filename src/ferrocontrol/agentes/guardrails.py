@@ -28,6 +28,8 @@ DOMAIN_TERMS = {
     "ferroviario", "ferroviaria", "viajeros", "andén", "anden", "servicio", "servicios",
     "catenaria", "senalizacion", "propagado", "propagacion", "operador", "operadora",
     "madrid", "barcelona", "valencia", "sevilla", "malaga", "zaragoza", "bilbao", "atocha",
+    "billete", "billetes", "compensacion", "reembolso", "indemnizacion", "reclamar", "reclamacion",
+    "derechos", "devolucion",
     "chamartin", "sants", "destino", "origen", "parada", "marcha", "estado", "resumen",
 }
 

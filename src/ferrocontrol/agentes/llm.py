@@ -64,7 +64,8 @@ class OfflineLLM:
         if code:
             calls.append(("consultar_tren", {"codigo": code.group(1)}))
         derechos = any(w in n for w in ("compens", "reembols", "indemniz", "derecho", "reclam", "devolucion",
-                                        "me corresponde", "cuanto me"))
+                                        "me corresponde", "cuanto me", "que pasa si", "si mi tren", "mi tren", "mi billete",
+                                        "me toca", "puedo pedir", "puedo reclamar"))
         if derechos or any(w in n for w in ("protocolo", "que hago", "que hacer", "como actuar", "actuar", "procedimiento",
                                 "criterio", "comunicar", "comunicacion", "escalar", "escalado", "puntual", "limites")):
             consulta = question + " compensación reembolso Reglamento compromiso de puntualidad Renfe" if derechos else question
