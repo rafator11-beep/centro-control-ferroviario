@@ -40,3 +40,12 @@ def test_punctuality_threshold():
 
 def test_empty_input():
     assert clean_fleet([]).empty
+
+
+def test_retraso_imposible_se_ignora_y_se_conserva():
+    from ferrocontrol.ingesta.limpieza import clean_fleet
+    raw = {"trains": [{"id": "x1", "trainCode": "7134", "type": "commuter", "latitude": 40.4, "longitude": -3.7,
+                       "timestamp": "2026-12-06T10:00:00Z", "delayMinutes": 75000, "productName": "Cercanías"}]}
+    df = clean_fleet(raw)
+    assert df.loc[0, "delay_min"] == 0 and bool(df.loc[0, "late"]) is False
+    assert df.loc[0, "delay_raw"] == 75000

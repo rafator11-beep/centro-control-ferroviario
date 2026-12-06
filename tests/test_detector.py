@@ -24,3 +24,12 @@ def test_no_anomalies_when_on_time(fleet):
 def test_to_dict(fleet, alerts):
     d = detect_all(fleet, alerts)[0].to_dict()
     assert {"kind", "severity", "title", "detail"} <= set(d)
+
+
+def test_dato_sospechoso_no_es_retraso_real():
+    from ferrocontrol.anomalias.detector import detect_all
+    from ferrocontrol.ingesta.limpieza import clean_fleet
+    raw = {"trains": [{"id": "x1", "trainCode": "7134", "type": "commuter", "latitude": 40.4, "longitude": -3.7,
+                       "timestamp": "2026-12-06T10:00:00Z", "delayMinutes": 75000, "productName": "Cercanías"}]}
+    kinds = [a.kind for a in detect_all(clean_fleet(raw))]
+    assert kinds == ["dato_sospechoso"]
