@@ -199,6 +199,7 @@ with tab_monit:
     hist = pd.DataFrame(get("/api/historial"))
     if not hist.empty:
         st.subheader("Histórico de retraso medio")
-        st.line_chart(hist.set_index("ts")[["avg_delay", "max_delay"]])
+        st.line_chart(hist.set_index("ts")[["avg_delay", "max_delay"]].rename(
+            columns={"avg_delay": "Retraso medio (min)", "max_delay": "Retraso máximo (min)"}))
     with st.expander("Salida en bruto de /metrics (formato Prometheus)"):
         st.code(httpx.get(f"{API}/metrics", timeout=15).text)
