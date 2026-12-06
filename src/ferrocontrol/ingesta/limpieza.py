@@ -6,6 +6,9 @@ Decisiones (se justifican en el documento de la entrega):
 - Un tren aparece una sola vez: nos quedamos con su observacion mas reciente.
 - La API usa -1 como retraso en algunos trenes (sin retraso medible o adelantado):
   el retraso util se recorta a 0 y se conserva el valor original en `delay_raw`.
+- Un retraso mayor de MAX_PLAUSIBLE_DELAY minutos (6 h) se considera un dato erroneo de la fuente
+  (se han visto valores de decenas de miles de minutos): no se usa como retraso real, se pone a 0
+  y se conserva en `delay_raw` para que el detector lo señale como dato sospechoso.
 - Umbral de puntualidad: 3 min en Cercanias y 5 min en el resto (criterio de la fuente).
 """
 
@@ -44,6 +47,9 @@ FLEET_COLUMNS = [
 LAT_RANGE = (27.0, 44.5)
 LON_RANGE = (-19.0, 5.5)
 
+# Retraso maximo creible en minutos; por encima se trata como dato erroneo.
+MAX_PLAUSIBLE_DELAY = 360
+
 
 def punctuality_threshold(train_type: str) -> int:
     """Minutos a partir de los cuales un tren se considera con retraso."""
@@ -77,7 +83,8 @@ def clean_fleet(raw: dict[str, Any]) -> pd.DataFrame:
 
     df = df.sort_values("observed_at").drop_duplicates(subset="id", keep="last")
 
-    df["delay_min"] = df["delay_raw"].fillna(0).clip(lower=0).astype(int)
+    valid = df["delay_raw"].fillna(0).where(df["delay_raw"].fillna(0) <= MAX_PLAUSIBLE_DELAY, 0)
+    df["delay_min"] = valid.clip(lower=0).astype(int)
     df["late"] = df["delay_min"] > df["type"].map(punctuality_threshold)
     return df[FLEET_COLUMNS].reset_index(drop=True)
 
