@@ -34,3 +34,9 @@ def test_tool_call_limit(state, rag):
 def test_metrics_recorded(tools, settings, metrics):
     ControlAgent(tools, settings, metrics).ask("estado de la red")
     assert "ferro_agent_queries_total" in metrics.render().decode()
+
+
+def test_pregunta_de_derechos_busca_protocolo_y_no_trenes(tools, settings, metrics):
+    r = ControlAgent(tools, settings, metrics).ask("¿Qué compensación me corresponde si mi tren llega 90 minutos tarde?")
+    nombres = [c["name"] for c in r.tool_calls]
+    assert "buscar_protocolo" in nombres and "trenes_con_retraso" not in nombres
