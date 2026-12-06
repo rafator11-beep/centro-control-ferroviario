@@ -201,5 +201,12 @@ with tab_monit:
         st.subheader("Histórico de retraso medio")
         st.line_chart(hist.set_index("ts")[["avg_delay", "max_delay"]].rename(
             columns={"avg_delay": "Retraso medio (min)", "max_delay": "Retraso máximo (min)"}))
-    with st.expander("Salida en bruto de /metrics (formato Prometheus)"):
-        st.code(httpx.get(f"{API}/metrics", timeout=15).text)
+    with st.expander("Todas las métricas (para Prometheus y Grafana)"):
+        st.caption("Lista de las métricas que el sistema publica en /metrics. "
+                   "Es el formato que lee Prometheus; aquí se muestra como tabla.")
+        st.dataframe(
+            pd.DataFrame({"Métrica": list(m.keys()), "Valor": list(m.values())}),
+            hide_index=True, use_container_width=True,
+        )
+        if st.checkbox("Ver el texto en bruto de /metrics (solo para técnicos)"):
+            st.code(httpx.get(f"{API}/metrics", timeout=15).text)
