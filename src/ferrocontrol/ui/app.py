@@ -66,8 +66,18 @@ with tab_panel:
     an_n = resumen.get("anomalias", {})
     c4.metric("Anomalías (críticas / avisos)", f"{an_n.get('critica', 0)} / {an_n.get('aviso', 0)}")
 
-    min_delay = st.slider("Mostrar trenes con retraso mínimo (min)", 0, 60, 0)
+    min_delay = st.slider("Mostrar trenes con retraso mínimo (min)", 0, 120, 0)
     trenes = pd.DataFrame(get("/api/trenes", min_retraso=min_delay))
+    todos = pd.DataFrame(get("/api/trenes", min_retraso=0))
+    an = get("/api/anomalias")
+    # Tren elegido en la lista de anomalías: se resalta en el mapa y se centra la vista en él.
+    opciones = {"(ninguno)": []}
+    for a in an[:15]:
+        if a.get("trains"):
+            opciones[f"{a['title']}"[:90]] = a["trains"]
+    elegida = st.selectbox("Localizar en el mapa los trenes de una anomalía", list(opciones))
+    sel_codes = opciones[elegida]
+    foco = todos[todos["train_code"].isin(sel_codes)] if (sel_codes and not todos.empty) else pd.DataFrame()
     left, right = st.columns([3, 2])
     with left:
         if trenes.empty:
@@ -76,13 +86,22 @@ with tab_panel:
             trenes["color"] = trenes["delay_min"].apply(color)
             layer = pdk.Layer("ScatterplotLayer", trenes, get_position="[lon, lat]", get_fill_color="color",
                               get_radius=2500, pickable=True, radius_min_pixels=3, radius_max_pixels=12)
+            layers = [layer]
+            view = pdk.ViewState(latitude=40.2, longitude=-3.7, zoom=5)
+            if not foco.empty:
+                layers.append(pdk.Layer("ScatterplotLayer", foco, get_position="[lon, lat]", get_fill_color=[0, 0, 0, 0],
+                                        get_line_color=[20, 60, 255, 255], stroked=True, line_width_min_pixels=4,
+                                        get_radius=9000, radius_min_pixels=14, radius_max_pixels=30, pickable=True))
+                view = pdk.ViewState(latitude=float(foco["lat"].mean()), longitude=float(foco["lon"].mean()),
+                                     zoom=7 if len(foco) == 1 else 6)
+            elif sel_codes:
+                st.warning("Esa anomalía no tiene un tren localizable ahora mismo.")
             st.pydeck_chart(pdk.Deck(
-                layers=[layer], initial_view_state=pdk.ViewState(latitude=40.2, longitude=-3.7, zoom=5),
+                layers=layers, initial_view_state=view,
                 map_style=None, tooltip={"text": "{product} {train_code}\n{origin} → {destination}\nRetraso: {delay_min} min"}))
             st.caption("Verde: puntual · amarillo: ≥3 min · naranja: ≥10 min · rojo: ≥30 min")
     with right:
         st.subheader("Anomalías")
-        an = get("/api/anomalias")
         if not an:
             st.success("Sin anomalías detectadas.")
         for a in an[:15]:
@@ -94,6 +113,10 @@ with tab_panel:
         else:
             st.caption("Sin incidencias publicadas en las estaciones monitorizadas.")
     st.subheader("Trenes con más retraso")
+    if not foco.empty:
+        st.caption("Trenes localizados (círculo azul en el mapa)")
+        st.dataframe(foco[["product", "train_code", "origin", "destination", "next_station", "lat", "lon", "delay_min"]],
+                     width="stretch", hide_index=True)
     if not trenes.empty:
         st.dataframe(trenes.drop(columns=["color"], errors="ignore").head(30), width="stretch", hide_index=True)
 
